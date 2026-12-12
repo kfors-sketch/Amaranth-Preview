@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Annual Session | Pennsylvania Rainbow for Girls</title>
   <link rel="stylesheet" href="/assets/rainbow/site.css">
-  <script src="/assets/rainbow/order.js?v=banquet-meals" defer></script>
+  <script src="/assets/rainbow/order.js?v=package-pricing" defer></script>
 </head>
 <body data-kind="session">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -46,7 +46,7 @@
           <div id="attendees"></div>
           <button type="button" id="add-attendee" class="secondary">Add attendee</button>
           <p class="total">Registration subtotal <output id="session-total" aria-live="polite"></output></p>
-          <button type="submit" disabled>Save registration and view cart — pending pricing integration</button>
+          <button type="submit">Save registration and view cart</button>
           <p class="feedback" role="status"></p>
         </form>
       <template id="attendee-template">
@@ -81,7 +81,7 @@
 <label>Thursday AM / Friday AM / Saturday afternoon sessions ($12 each)<input name="sessionCount" type="number" min="0" max="3" value="0"></label>
 <label>Lodging per night<select name="lodging"><option value="0">None</option><option value="140">1 person room ($140)</option><option value="70">2 person room ($70)</option><option value="47">3 person room ($47)</option><option value="35">4 person room ($35)</option></select></label>
 <label>Number of nights<input name="nights" type="number" min="0" value="0"></label>
-</div><p class="notice">2023 reference prices only; 2027 prices and payment instructions are pending. These new fields are a form preview and are not yet included in checkout or permanent records.</p><div class="attendee-events"></div>
+</div><p class="notice">2023 reference prices only; 2027 prices and payment instructions are pending. Test checkout uses these historical prices.</p><div class="attendee-events"></div>
           <button type="button" class="secondary">Remove attendee</button>
         </fieldset>
       </template>
