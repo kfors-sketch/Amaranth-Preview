@@ -127,6 +127,15 @@ function catalogEntry(body, existing) {
   return { id: existing?.id || randomUUID(), type, active, cents, name, detail, options, mealOptions, imagePath, imageIllustrative };
 }
 
+function packagePrice(a) {
+ const full=a.attendance==="Section A — Full time", part=a.attendance==="Section B — Part time";
+ if(!full&&!part) throw Error("Choose full-time or part-time attendance.");
+ if(full){const prices={"A — Tuesday arrival ($315)":31500,"B — Wednesday arrival ($300)":30000,"C — Out-of-state Grand Officers Wed–Sun ($250)":25000,"D — Supreme Family Wed–Sun (Complimentary)":0};if(!Object.hasOwn(prices,a.package))throw Error("Choose a full-time package.");if(a.fullVolunteerDinner==="Yes ($15)"&&(a.package!=="A — Tuesday arrival ($315)"||a.classification==="Rainbow Girl"))throw Error("Volunteer dinner supplement is for Tuesday-arriving adults.");return prices[a.package]+(a.fullVolunteerDinner==="Yes ($15)"?1500:0)}
+ const count=Number(a.sessionCount||0), nights=Number(a.nights||0), rate=Number(a.lodging||0);
+ if(!a.arrival||!a.departure||a.departure<=a.arrival||!Number.isInteger(count)||count<0||count>3||!Number.isInteger(nights)||nights<0||nights>7||![0,140,70,47,35].includes(rate)||(nights>0)!==(rate>0))throw Error("Check part-time dates, sessions and lodging.");
+ return [1500,1500,3500,2500,3500].reduce((n,v,i)=>n+(a["partEvent"+i]==="Yes"?v:0),0)+count*1200+nights*rate*100;
+}
+
 function buildSubmission(body, catalog) {
   const id = field(body.id, "the confirmation ID", 36);
   if (!isSubmissionId(id)) invalid("Invalid confirmation ID.");
@@ -182,14 +191,14 @@ function buildSubmission(body, catalog) {
       const name = entry.mealOptions?.length ? entry.name + " (" + meal + ")" : entry.name;
       return { id, name, type: entry.type, cents: entry.cents };
     });
-    return { ...contact, assembly, assemblyNumber, memberType: attendee.memberType, notes, events };
+    const details=Object.fromEntries(["rainbowAge","classification","highestTitle","roommate1","roommateType1","roommate2","roommateType2","roommate3","roommateType3","attendance","package","fullVolunteerDinner","arrival","departure","partEvent0","partEvent1","partEvent2","partEvent3","partEvent4","sessionCount","lodging","nights"].map(k=>[k,field(attendee[k],k,120,false)]));if(!["Grand Officer","Grand Rep/Page","Grand Deputy","Supreme","Rainbow Girl","Mother Advisor","Adult (21 years or older)"].includes(details.classification))invalid("Choose registration classification.");let packageCents;try{packageCents=packagePrice(details)}catch(e){invalid(e.message)}return { ...contact, assembly, assemblyNumber, memberType: attendee.memberType, notes, events, ...details, packageCents };
   });
   return {
     ...base,
     ...(hasItems ? { items } : {}),
     ...(hasAttendees ? { attendees } : {}),
     totalCents: items.reduce((sum, item) => sum + item.cents * item.quantity, 0) +
-      attendees.reduce((sum, attendee) => sum + registrationCents + attendee.events.reduce((total, event) => total + event.cents, 0), 0),
+      attendees.reduce((sum, attendee) => sum + attendee.packageCents + attendee.events.reduce((total, event) => total + event.cents, 0), 0),
   };
 }
 
@@ -210,7 +219,7 @@ function lineItems(submission) {
       events.set(key, item);
     }
   }
-  return [...lines, price("Annual Session registration", registrationCents, submission.attendees.length),
+  return [...lines, ...submission.attendees.filter(a=>a.packageCents>0).map(a=>price("Annual Session — "+a.name+" — "+a.attendance,a.packageCents,1)),
     ...[...events.values()].map(event => price(event.name, event.cents, event.quantity))];
 }
 
@@ -248,7 +257,7 @@ function csv(records, reportKind) {
   const rows = [row(["Confirmation", "Type", "Submitted UTC", "Test result", "Details",
     ...contactFields.map(([, label]) => "Purchaser " + label), "Subtotal USD", "Processing fee USD",
     "International fee USD", "Payment total USD", ...contactFields.map(([, label]) => "Attendee " + label),
-    "Assembly", "Assembly #", "Membership", "Banquets and events", "Dietary notes"])];
+    "Assembly", "Assembly #", "Membership", "Banquets and events", "Dietary notes", ...["rainbowAge","classification","highestTitle","roommate1","roommateType1","roommate2","roommateType2","roommate3","roommateType3","attendance","package","fullVolunteerDinner","arrival","departure","partEvent0","partEvent1","partEvent2","partEvent3","partEvent4","sessionCount","lodging","nights"], "Package subtotal USD"])];
   const amount = cents => (cents / 100).toFixed(2);
   for (const record of records) {
     const details = reportKind === "store"
@@ -259,7 +268,7 @@ function csv(records, reportKind) {
       amount(record.processingFee), amount(record.internationalFee), amount(record.totalCents)];
     for (const attendee of (reportKind === "session" ? record.attendees : [{}])) {
       rows.push(row([...order, ...contactFields.map(([key]) => attendee[key]), attendee.assembly,
-        attendee.assemblyNumber, membershipLabels[attendee.memberType] ?? attendee.memberType, attendee.events?.map(event => event.name).join(" | ") ?? (attendee.lunch ? "Annual Session lunch" : ""), attendee.notes]));
+        attendee.assemblyNumber, membershipLabels[attendee.memberType] ?? attendee.memberType, attendee.events?.map(event => event.name).join(" | ") ?? (attendee.lunch ? "Annual Session lunch" : ""), attendee.notes, ...["rainbowAge","classification","highestTitle","roommate1","roommateType1","roommate2","roommateType2","roommate3","roommateType3","attendance","package","fullVolunteerDinner","arrival","departure","partEvent0","partEvent1","partEvent2","partEvent3","partEvent4","sessionCount","lodging","nights"].map(k=>attendee[k]), attendee.packageCents==null?"":amount(attendee.packageCents)]));
     }
   }
   return rows.join("\r\n") + "\r\n";
