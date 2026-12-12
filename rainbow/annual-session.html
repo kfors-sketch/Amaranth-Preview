@@ -30,7 +30,7 @@
       <div class="shell">
         <p class="eyebrow">Pennsylvania Rainbow Girls</p>
         <h1>Annual Session</h1>
-        <p>Register your assembly for Annual Session.</p>
+        <p>July 14–18, 2027 • Altoona, PA • Grand Officers arrive July 13.</p>
       </div>
     </div>
     <div class="shell">
@@ -46,7 +46,7 @@
           <div id="attendees"></div>
           <button type="button" id="add-attendee" class="secondary">Add attendee</button>
           <p class="total">Registration subtotal <output id="session-total" aria-live="polite"></output></p>
-          <button type="submit">Save registration and view cart</button>
+          <button type="submit" disabled>Save registration and view cart — pending pricing integration</button>
           <p class="feedback" role="status"></p>
         </form>
       <template id="attendee-template">
@@ -68,7 +68,20 @@
             <label>Membership<select name="memberType" required><option value="">Choose one</option><option value="parent">Parent</option><option value="youth">Youth</option><option value="youth_leader">Youth Leader</option></select></label>
           </div>
           <label>Dietary notes<textarea name="notes" rows="2" maxlength="300"></textarea></label>
-          <div class="attendee-events"></div>
+          <div class="fields">
+<label>Age (if Rainbow Girl)<input name="rainbowAge" type="number" min="0" max="120"></label>
+<label>Registration classification<select name="classification" required><option value="">Choose one</option><option>Grand Officer</option><option>Grand Rep/Page</option><option>Grand Deputy</option><option>Supreme</option><option>Rainbow Girl</option><option>Mother Advisor</option><option>Adult (21 years or older)</option></select></label>
+<label>Highest title<input name="highestTitle"></label>
+<label>Roommate 1<input name="roommate1"></label><label>Roommate 1 classification<select name="roommateType1"><option value="">Choose</option><option>Girl</option><option>Adult</option></select></label><label>Roommate 2<input name="roommate2"></label><label>Roommate 2 classification<select name="roommateType2"><option value="">Choose</option><option>Girl</option><option>Adult</option></select></label><label>Roommate 3<input name="roommate3"></label><label>Roommate 3 classification<select name="roommateType3"><option value="">Choose</option><option>Girl</option><option>Adult</option></select></label>
+<label>Attendance<select name="attendance" required><option value="">Choose Section A or B</option><option>Section A — Full time</option><option>Section B — Part time</option></select></label>
+<label>Full-time package<select name="package"><option value="">Not selected</option><option>A — Tuesday arrival ($315)</option><option>B — Wednesday arrival ($300)</option><option>C — Out-of-state Grand Officers Wed–Sun ($250)</option><option>D — Supreme Family Wed–Sun (Complimentary)</option></select></label>
+<label>Tuesday volunteer dinner (full-time adult)<select name="fullVolunteerDinner"><option>No</option><option>Yes ($15)</option></select></label>
+<label>Part-time arrival<input name="arrival" type="datetime-local"></label><label>Part-time departure<input name="departure" type="datetime-local"></label>
+<label>Tuesday volunteer dinner ($15)<select name="partEvent0"><option>No</option><option>Yes</option></select></label><label>Wednesday informal opening and GWA reception ($15)<select name="partEvent1"><option>No</option><option>Yes</option></select></label><label>Thursday park and BBQ dinner ($35)<select name="partEvent2"><option>No</option><option>Yes</option></select></label><label>Friday lunch/Grand Cross Bread Service ($25)<select name="partEvent3"><option>No</option><option>Yes</option></select></label><label>Saturday Grand Banquet ($35)<select name="partEvent4"><option>No</option><option>Yes</option></select></label>
+<label>Thursday AM / Friday AM / Saturday afternoon sessions ($12 each)<input name="sessionCount" type="number" min="0" max="3" value="0"></label>
+<label>Lodging per night<select name="lodging"><option value="0">None</option><option value="140">1 person room ($140)</option><option value="70">2 person room ($70)</option><option value="47">3 person room ($47)</option><option value="35">4 person room ($35)</option></select></label>
+<label>Number of nights<input name="nights" type="number" min="0" value="0"></label>
+</div><p class="notice">2023 reference prices only; 2027 prices and payment instructions are pending. These new fields are a form preview and are not yet included in checkout or permanent records.</p><div class="attendee-events"></div>
           <button type="button" class="secondary">Remove attendee</button>
         </fieldset>
       </template>
