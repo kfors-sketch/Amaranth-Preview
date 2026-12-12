@@ -1,5 +1,14 @@
 "use strict";
 
+function packagePrice(a) {
+ const full=a.attendance==="Section A — Full time", part=a.attendance==="Section B — Part time";
+ if(!full&&!part) throw Error("Choose full-time or part-time attendance.");
+ if(full){const prices={"A — Tuesday arrival ($315)":31500,"B — Wednesday arrival ($300)":30000,"C — Out-of-state Grand Officers Wed–Sun ($250)":25000,"D — Supreme Family Wed–Sun (Complimentary)":0};if(!Object.hasOwn(prices,a.package))throw Error("Choose a full-time package.");if(a.fullVolunteerDinner==="Yes ($15)"&&(a.package!=="A — Tuesday arrival ($315)"||a.classification==="Rainbow Girl"))throw Error("Volunteer dinner supplement is for Tuesday-arriving adults.");return prices[a.package]+(a.fullVolunteerDinner==="Yes ($15)"?1500:0)}
+ const count=Number(a.sessionCount||0), nights=Number(a.nights||0), rate=Number(a.lodging||0);
+ if(!a.arrival||!a.departure||a.departure<=a.arrival||!Number.isInteger(count)||count<0||count>3||!Number.isInteger(nights)||nights<0||nights>7||![0,140,70,47,35].includes(rate)||(nights>0)!==(rate>0))throw Error("Check part-time dates, sessions and lodging.");
+ return [1500,1500,3500,2500,3500].reduce((n,v,i)=>n+(a["partEvent"+i]==="Yes"?v:0),0)+count*1200+nights*rate*100;
+}
+
 const byId = (id) => document.getElementById(id);
 const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const make = (tag, text, attributes = {}) => {
@@ -144,7 +153,7 @@ function updateAttendees() {
 function sessionSubtotal() {
   const selected = [...attendees.querySelectorAll("[data-event]:checked")];
   const extras = selected.reduce((sum, input) => sum + Number(input.dataset.cents), 0);
-  return attendees.children.length * catalog.registrationCents + extras;
+  return [...attendees.children].reduce((n,row)=>{try{return n+packagePrice(attendeeDetails(row))}catch{return n}},0)+extras;
 }
 
 function addAttendee(saved = {}) {
@@ -179,7 +188,7 @@ function addAttendee(saved = {}) {
   for (const input of row.querySelectorAll("[name]")) {
     if (Object.hasOwn(saved, input.name)) input.value = saved[input.name];
   }
-  attendees.append(row);
+  row.addEventListener("input",updateAttendees);row.addEventListener("change",updateAttendees);attendees.append(row);
   updateAttendees();
 }
 
@@ -218,9 +227,9 @@ function renderSharedCart() {
 
   for (const [index, attendee] of draft.attendees.entries()) {
     const selected = attendee.events.map(id => events.get(id));
-    const available = selected.every(entry => entry &&
+    let base=0, valid=true;try{base=packagePrice(attendee)}catch{valid=false} const available = valid && selected.every(entry => entry &&
       (!entry.mealOptions?.length || entry.mealOptions.includes(attendee.eventMeals?.[entry.id])));
-    const cost = catalog.registrationCents + selected.reduce((sum, event) => sum + (event?.cents || 0), 0);
+    const cost = base + selected.reduce((sum, event) => sum + (event?.cents || 0), 0);
     total += cost;
     unavailable ||= !available;
     const row = make("div", "", { class: "cart-line" });
@@ -268,10 +277,10 @@ request("catalog").then((result) => {
     sessionForm.addEventListener("submit", event => {
       event.preventDefault();
       try {
-        saveDraft({ ...draft, attendees: [...attendees.children].map(attendeeDetails) });
+        const rows=[...attendees.children].map(attendeeDetails);rows.forEach(packagePrice);saveDraft({ ...draft, attendees: rows });
         window.location.assign("/rainbow/cart.html");
-      } catch {
-        feedback(sessionForm, "The cart could not be saved in this browser.", "error");
+      } catch (error) {
+        feedback(sessionForm, error.message || "The cart could not be saved in this browser.", "error");
       }
     });
   }
