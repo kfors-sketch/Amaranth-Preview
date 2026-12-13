@@ -91,3 +91,6 @@ textarea { width: 100%; color: inherit; font: inherit; background: #fff; border:
 .fee-note { color: var(--muted); font-size: .88rem; }
 
 .merchandise-image { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: .5rem; }
+
+.brand .rainbow-logo { display:block; width:300px; max-width:100%; height:auto; }
+.brand { min-width:0; }
