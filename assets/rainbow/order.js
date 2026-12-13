@@ -56,7 +56,7 @@ function saveItems() {
 
 function attendeeDetails(row) {
   return {
-    ...Object.fromEntries([...row.querySelectorAll("[name]")].map(input => [input.name, input.value])),
+    ...Object.fromEntries([...row.querySelectorAll("[name]")].map(input => [input.name, input.type === "checkbox" ? (input.checked ? input.value : "No") : input.value])),
     events: [...row.querySelectorAll("[data-event]:checked")].map(input => input.value),
     eventMeals: Object.fromEntries([...row.querySelectorAll("[data-meal]:enabled")]
       .map(input => [input.dataset.meal, input.value])),
@@ -186,7 +186,7 @@ function addAttendee(saved = {}) {
   }
   row.querySelector("button").addEventListener("click", () => { row.remove(); updateAttendees(); });
   for (const input of row.querySelectorAll("[name]")) {
-    if (Object.hasOwn(saved, input.name)) input.value = saved[input.name];
+    if (Object.hasOwn(saved, input.name)) { if (input.type === "checkbox") input.checked = saved[input.name] === input.value; else input.value = saved[input.name]; }
   }
   row.addEventListener("input",updateAttendees);row.addEventListener("change",updateAttendees);attendees.append(row);
   updateAttendees();
