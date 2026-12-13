@@ -18,8 +18,8 @@ const defaults = [
   { id: "crew-socks", name: "Rainbow Logo Crew Socks", cents: 1000, options: ["One size fits all"] },
 ].map(entry => ({
   type: "shop", active: true, detail: "", ...entry,
-  imagePath: "/assets/rainbow/merchandise/" + entry.id + ".webp",
-  imageIllustrative: true,
+  imagePath: "/assets/rainbow/merchandise/" + entry.id + (["crew-socks","quarter-zip","sweatpants","state-polo"].includes(entry.id) ? ".jpeg" : ".webp"),
+  imageIllustrative: !["crew-socks","quarter-zip","sweatpants","state-polo"].includes(entry.id),
 }));
 defaults.push({ id: "lunch", name: "Annual Session lunch", detail: "Sample banquet", cents: 1500, type: "banquet", active: true });
 defaults.push({
@@ -99,7 +99,7 @@ async function loadCatalog(store) {
     const entry = typeof value === "string" ? JSON.parse(value) : value;
     if (entry.type !== "shop" || !retiredSampleIds.has(entry.id)) entries.set(entry.id, entry);
   }
-  return [...entries.values()];
+  return [...entries.values()].map(entry => ["crew-socks","quarter-zip","sweatpants","state-polo"].includes(entry.id) && entry.type === "shop" && entry.imagePath === "/assets/rainbow/merchandise/" + entry.id + ".webp" ? {...entry, imagePath: "/assets/rainbow/merchandise/" + entry.id + ".jpeg", imageIllustrative: false} : entry);
 }
 
 function catalogEntry(body, existing) {
