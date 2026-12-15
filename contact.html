@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Contact — 2026 Grand Court of Pennsylvania Order of the Amaranth">
+  <meta name="description" content="Contact — Grand Court of Pennsylvania Order of the Amaranth">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="assets/css/styles.css?v=grand-phone-banner" /><!-- bump -->
   <title>Contact Us</title>
@@ -312,7 +312,7 @@
       </nav>
     </div>
 
-    <div class="container tiny">© 2026 Order of the Amaranth</div>
+    <div class="container tiny">© <span class="copyright-year">2026</span> Order of the Amaranth</div>
   </footer>
 
   <script src="assets/js/main.js" defer></script>
@@ -514,5 +514,6 @@
 
 
   <script src="assets/js/tours-nav-helper.js"></script>
+<script>document.querySelectorAll(".copyright-year").forEach(function(el){el.textContent=new Date().getFullYear();});</script>
 </body>
 </html>

@@ -136,7 +136,7 @@
       </nav>
     </div>
 
-    <div class="container tiny">© 2026</div>
+    <div class="container tiny">© <span class="copyright-year">2026</span></div>
   </footer>
 
   <style>
@@ -623,5 +623,6 @@ const out = _add(copy);
 
 
   <script src="assets/js/tours-nav-helper.js"></script>
+<script>document.querySelectorAll(".copyright-year").forEach(function(el){el.textContent=new Date().getFullYear();});</script>
 </body>
 </html>
