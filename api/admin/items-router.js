@@ -98,6 +98,22 @@ async function saveItemsWithItemCfg({ key, list, kind, defaultFrequency }) {
   } catch {}
 }
 
+// Keep a configurable transportation option available in the admin catalog.
+function withTransportationOption(list) {
+  if (list.some(item => String(item?.type || "").toLowerCase() === "transportation" || String(item?.category || "").toLowerCase() === "transportation" || item?.id === "airport-transportation")) return list;
+  return [...list, {
+    id: "airport-transportation", name: "Airport Transportation",
+    type: "transportation", category: "transportation",
+    description: "Airport pickup and drop-off for Grand Court attendees.",
+    active: false, sortOrder: 1000, price: 0, priceMode: "request",
+    paymentMode: "request", paymentBasis: "perPerson",
+    chairEmails: [], reportFrequency: "daily",
+    transportation: { enabled: false, paymentMode: "request", priceMode: "request",
+      paymentBasis: "perPerson", fixedCost: 0, minDonation: 0,
+      allowPickup: true, allowDropoff: true }
+  }];
+}
+
 export async function handleItemsRoute(req, res, ctx = {}) {
   const { type, action, body = {}, requestId, requireAdminAuth, enforceLockdownIfNeeded } = ctx;
 
@@ -112,7 +128,7 @@ export async function handleItemsRoute(req, res, ctx = {}) {
     if (type === "addons") {
       return REQ_OK(res, {
         requestId,
-        addons: (await kvGetSafe("addons")) || [],
+        addons: withTransportationOption((await kvGetSafe("addons")) || []),
       });
     }
 
