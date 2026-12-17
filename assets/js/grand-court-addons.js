@@ -141,7 +141,7 @@ if (typeof window !== "undefined") {
     if (Array.isArray(j?.addons) && j.addons.length) {
       addons = j.addons
         .map(normalizeAddon)
-        .filter((a) => a.active && isWithinWindow(a, now))
+        .filter((a) => a.active && (!isTransportation(a) || a.transportation?.enabled !== false) && isWithinWindow(a, now))
         .slice()
         .sort(sortBySortOrder); // NEW
     }
