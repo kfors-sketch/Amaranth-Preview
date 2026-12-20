@@ -1,6 +1,7 @@
 // /api/admin/yoy-router.js
 import {
   kvGetSafe,
+  kvSmembersSafe,
   REQ_OK,
   REQ_ERR,
 } from "./core.js";
@@ -52,6 +53,83 @@ async function getCatalogCategoriesSafe() {
   return out;
 }
 
+
+const text = v => String(v ?? "").trim();
+function yearOf(v) {
+  if (!v) return null;
+  if (/^20\d{2}$/.test(String(v))) return Number(v);
+  const d = new Date(v);
+  return Number.isFinite(d.getTime()) ? d.getUTCFullYear() : null;
+}
+async function yoyCatalog() {
+  const sources = [["banquets","banquet"],["addons","addon"],["tours","tour"],["products","catalog"]];
+  for (const c of await getCatalogCategoriesSafe()) {
+    const cat = normalizeCat(c.cat);
+    if (cat !== "catalog") sources.push([catalogItemsKeyForCat(cat), "catalog:"+cat]);
+  }
+  const out = [];
+  for (const [key, category] of sources) {
+    const items = await kvGetSafe(key, []);
+    for (const item of Array.isArray(items) ? items : []) {
+      const id = text(item.id);
+      if (!id) continue;
+      const slotKey = text(item.slotKey || item.slot || id);
+      const slotLabel = text(item.slotLabel || item.name || id);
+      const idYear = id.match(/(?:^|[-_])(20\d{2})(?:$|[-_])/);
+      const year = yearOf(item.sessionYear || item.eventYear || item.eventAt || item.tourDateTime || item.datetime || (idYear && idYear[1]) || item.publishEnd || item.publishStart);
+      out.push({id, category, slotKey, slotLabel, year});
+    }
+  }
+  return out;
+}
+async function yoyOrders() {
+  const orders = [];
+  for (const id of (await kvSmembersSafe("orders:index") || [])) {
+    const o = await kvGetSafe("order:"+id, null);
+    if (!o || !Array.isArray(o.lines)) continue;
+    const mode = text(o.mode || o.channel).toLowerCase();
+    if (mode ? mode !== "live" : !String(o.id || id).startsWith("cs_live_")) continue;
+    if (["refunded","cancelled","canceled","unpaid","failed"].includes(text(o.status).toLowerCase())) continue;
+    orders.push(o);
+  }
+  return orders;
+}
+function aggregateYoy(orders, catalog, years, category, slot) {
+  const buckets = new Map(), totals = new Map();
+  const make = () => ({amount:0,items:0,orderSet:new Set(),buyerSet:new Set()});
+  const add = (b,o,l) => {
+    b.amount += Number(l.gross ?? Number(l.unitPrice || 0)*Number(l.qty || 1))/100;
+    b.items += Number(l.qty || 1);
+    b.orderSet.add(o.id);
+    const buyer = text(o.purchaser?.email || o.customer_email).toLowerCase();
+    if (buyer) b.buyerSet.add(buyer);
+  };
+  const finish = b => ({amount:b.amount,items:b.items,orders:b.orderSet.size,purchasers:b.buyerSet.size});
+  let unmatched = 0, partialRefunds = 0;
+  for (const o of orders) {
+    if (Number(o.refunded_cents || 0)>0) partialRefunds++;
+    for (const l of o.lines) {
+      const id = text(l.itemId), cat = text(l.category).toLowerCase();
+      if (/^(fee|shipping)$/.test(cat) || /^(processing-fee|intl-fee|shipping)$/.test(id) || /processing fee/i.test(l.itemName || "")) continue;
+      const matches = catalog.filter(x=>x.id===id && (x.category===cat || (cat==="catalog" && x.category.startsWith("catalog:"))));
+      const fallback = catalog.filter(x=>x.id===id);
+      const item = matches.length===1 ? matches[0] : fallback.length===1 ? fallback[0] : null;
+      const year = yearOf(l.meta?.sessionYear || o.sessionYear) || item?.year || yearOf(o.created || o.createdAt || o.created_at);
+      const key = item?.slotKey || id || text(l.itemName) || "unknown";
+      const label = item?.slotLabel || text(l.itemName) || key;
+      const kind = item?.category || cat || "other";
+      if (!item || !item.year) unmatched++;
+      if (!years.includes(year) || (category && kind!==category && !kind.startsWith(category+":")) || (slot && slot!=="all" && key!==slot)) continue;
+      const k = JSON.stringify([year,kind,key]);
+      if (!buckets.has(k)) buckets.set(k,{year,category:kind,slotKey:key,slotLabel:label,b:make()});
+      add(buckets.get(k).b,o,l);
+      if (!totals.has(year)) totals.set(year,make());
+      add(totals.get(year),o,l);
+    }
+  }
+  return {rows:[...buckets.values()].map(({b,...r})=>({...r,...finish(b)})),summaryByYear:Object.fromEntries(years.map(y=>[y,finish(totals.get(y)||make())])),unmatched,partialRefunds};
+}
+
 export async function handleYoyRoute(req, res, ctx = {}) {
   const { url, type, requestId, requireAdminAuth } = ctx;
   if (req.method !== "GET") return false;
@@ -71,42 +149,11 @@ export async function handleYoyRoute(req, res, ctx = {}) {
   }
 
   if (type === "year_index") {
-    const years = await listIndexedYears();
-
-    const slots = [];
-    const seen = new Set();
-
-    const addSlots = (list, category) => {
-      if (!Array.isArray(list)) return;
-      for (const item of list) {
-        const key = String(item?.id || item?.slotKey || item?.slot || "").trim();
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-
-        const label = item?.name || item?.label || item?.slotLabel || key;
-        slots.push({ key, label, category });
-      }
-    };
-
-    const banquets = (await kvGetSafe("banquets", [])) || [];
-    const addons = (await kvGetSafe("addons", [])) || [];
-
-    addSlots(banquets, "banquet");
-    addSlots(addons, "addon");
-
-    const products = (await kvGetSafe("products", [])) || [];
-    addSlots(products, "catalog");
-
-    const cats = await getCatalogCategoriesSafe();
-    for (const c of cats) {
-      const cat = normalizeCat(c?.cat);
-      if (cat === "catalog") continue;
-      const key = catalogItemsKeyForCat(cat);
-      const list = (await kvGetSafe(key, [])) || [];
-      addSlots(list, `catalog:${cat}`);
-    }
-
-    return REQ_OK(res, { requestId, years, slots });
+    const catalog = await yoyCatalog();
+    const orders = await yoyOrders();
+    const years = [...new Set([...catalog.map(x=>x.year),...orders.map(o=>yearOf(o.created || o.createdAt))].filter(Boolean))].sort((a,b)=>a-b);
+    const slots = [...new Map(catalog.map(x=>[x.slotKey,{key:x.slotKey,label:x.slotLabel,category:x.category}])).values()];
+    return REQ_OK(res, {requestId,years,slots});
   }
 
   if (type === "years_index") {
@@ -125,39 +172,11 @@ export async function handleYoyRoute(req, res, ctx = {}) {
   }
 
   if (type === "year_multi") {
-    let yearsParams = url.searchParams.getAll("year");
-    if (!yearsParams.length) {
-      const csv = url.searchParams.get("years") || "";
-      if (csv) {
-        yearsParams = csv
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
-    }
-
-    const years = yearsParams
-      .map((s) => Number(s))
-      .filter((n) => Number.isFinite(n))
-      .sort((a, b) => a - b);
-
-    if (!years.length) {
-      const allYears = await listIndexedYears();
-      return REQ_OK(res, { requestId, years: allYears, points: [], raw: [] });
-    }
-
-    const raw = await getMultiYearSummary(years);
-
-    const points = raw.map((r) => ({
-      year: r.year,
-      totalOrders: r.totalOrders || 0,
-      uniqueBuyers: r.uniqueBuyers || 0,
-      repeatBuyers: r.repeatBuyers || 0,
-      totalPeople: r.totalPeople || 0,
-      totalCents: r.totalCents || 0,
-    }));
-
-    return REQ_OK(res, { requestId, years, points, raw });
+    const p = url.searchParams;
+    const base = Number(p.get("baseYear")), compare = Number(p.get("compareYear"));
+    const years = [...new Set([...p.getAll("year"),...(p.get("years")||"").split(","),base,compare].map(Number).filter(y=>Number.isInteger(y)&&y>=2000&&y<=2100))].sort((a,b)=>a-b);
+    const data = aggregateYoy(await yoyOrders(),await yoyCatalog(),years,p.get("category"),p.get("slot"));
+    return REQ_OK(res,{requestId,years,...data,summary:{base:data.summaryByYear[base || years[0]],compare:data.summaryByYear[compare || years.at(-1)]}});
   }
 
   if (type === "catalog_items_yoy") {
