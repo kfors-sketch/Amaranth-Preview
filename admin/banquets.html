@@ -1149,6 +1149,10 @@
     if(err){ $('#editMsg').textContent = err; return; }
 
     const idx = modelAll.findIndex(x => x.id === o.id);
+    if (idx >= 0 && (isNew || !current || current.id !== o.id)) {
+      $('#editMsg').textContent = 'This ID already exists. Choose a unique ID to avoid overwriting an existing banquet.';
+      return;
+    }
     if(idx >= 0){
       modelAll[idx] = {...modelAll[idx], ...o};
     }else{
