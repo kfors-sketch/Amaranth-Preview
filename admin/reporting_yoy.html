@@ -173,6 +173,7 @@
               <option value="banquet">Banquets</option>
               <option value="addon">Add-ons</option>
               <option value="catalog">Catalog</option>
+              <option value="tour">Tours</option>
             </select>
           </div>
           <div class="group">
@@ -623,7 +624,7 @@
         updateCharts(j);
         updateBreakdown(j);
 
-        $('#yStatus').textContent = '';
+        $('#yStatus').textContent = ['Amounts are gross item sales, excluding processing fees and shipping.', j.unmatched ? j.unmatched + ' historical lines lack a catalog match or session year; fallback dates/IDs used.' : '', j.partialRefunds ? j.partialRefunds + ' partially refunded orders included at gross value.' : ''].filter(Boolean).join(' ');
       }catch(e){
         console.warn('year_multi error', e);
         $('#yStatus').textContent = 'Could not load year-over-year data.';
