@@ -26,6 +26,7 @@ import {
 } from "./report-channel.js";
 
 import { handleChairPreview } from "../../admin/debug.js";
+import { closingReportPlan, closingReportAcknowledgement } from "./report-cutoff.js";
 
 function coerceBool(v) {
   if (typeof v === "boolean") return v;
@@ -42,6 +43,12 @@ async function getEffectiveReportMode() {
     String(process.env.NODE_ENV || "").toLowerCase() === "production";
   const mode = resolveChannel({ requested: prefs.channel, isProduction });
   return { prefs, mode };
+}
+
+async function loadTransportationIds() {
+  const addons = (await kv.get("addons")) || [];
+  return new Set(addons.filter(item => String(item?.type || item?.category || "").toLowerCase() === "transportation")
+    .map(item => String(item.id)));
 }
 
 export async function handleReportsRoute(req, res, ctx = {}) {
@@ -225,7 +232,8 @@ export async function handleReportsRoute(req, res, ctx = {}) {
   if (!(await enforceLockdownIfNeeded(req, res, action, requestId))) return true;
 
   if (action === "send_monthly_chair_reports") {
-    await loadAllOrdersWithRetry();
+    const ordersSnapshot = await loadAllOrdersWithRetry({ reportSnapshot: true });
+    const transportIds = await loadTransportationIds();
 
     let schedulerMod;
     try {
@@ -261,7 +269,14 @@ export async function handleReportsRoute(req, res, ctx = {}) {
         scheduledAt = new Date(ts).toISOString();
       }
 
-      return sendItemReportEmailInternal({ ...opts, scheduledAt, mode: reportMode });
+      return sendItemReportEmailInternal({
+        ...opts,
+        kind: transportIds.has(opts.id) ? "transportation" : opts.kind,
+        scheduledAt,
+        mode: reportMode,
+        ordersSnapshot,
+        confirmedWindow: true,
+      });
     };
 
     const { sent, skipped, errors, itemsLog } = await runScheduledChairReports({
@@ -382,7 +397,9 @@ export async function handleReportsRoute(req, res, ctx = {}) {
   if (action === "send_end_of_event_reports") {
     const { mode: reportMode } = await getEffectiveReportMode();
     const now = Date.now();
-    const ids = await kvSmembersSafe("itemcfg:index");
+    const ids = await kv.smembers("itemcfg:index");
+    const ordersSnapshot = await loadAllOrdersWithRetry({ reportSnapshot: true });
+    const transportIds = await loadTransportationIds();
     let sent = 0,
       skipped = 0,
       errors = 0;
@@ -395,28 +412,37 @@ export async function handleReportsRoute(req, res, ctx = {}) {
         continue;
       }
 
-      const already = await kvGetSafe(`itemcfg:${itemId}:end_sent`, false);
-      if (already) {
-        skipped += 1;
-        continue;
-      }
-
-      const kind =
-        String(cfg?.kind || "").toLowerCase() ||
-        (itemId.includes("addon") ? "addon" : "banquet");
-      const label = cfg?.name || itemId;
-
-      const result = await sendItemReportEmailInternal({
-        kind,
-        id: itemId,
-        label,
-        scope: "full",
-        mode: reportMode,
-      });
-      if (result.ok) {
-        await kvSetSafe(`itemcfg:${itemId}:end_sent`, new Date().toISOString());
-        sent += 1;
-      } else {
+      const key = `itemcfg:${itemId}:end_report:${reportMode}`;
+      try {
+        const saved = await kv.get(key);
+        const legacy = saved ? null : await kv.get(`itemcfg:${itemId}:end_sent`);
+        const plan = closingReportPlan(ordersSnapshot, saved, legacy);
+        const kind = transportIds.has(itemId) ? "transportation" :
+          (String(cfg?.kind || "").toLowerCase() || (itemId.includes("addon") ? "addon" : "banquet"));
+        const result = await sendItemReportEmailInternal({
+          kind,
+          id: itemId,
+          label: cfg?.name || itemId,
+          scope: plan.supplemental ? "closing-addendum" : "full",
+          subjectPrefix: plan.supplemental ? "Closing addendum — " : undefined,
+          mode: reportMode,
+          ordersSnapshot: plan.orders,
+          confirmedWindow: true,
+          skipEmpty: plan.supplemental,
+        });
+        if (!result.ok) {
+          errors += 1;
+          continue;
+        }
+        if (!result.skipped || !saved) {
+          const next = closingReportAcknowledgement(plan.state, result.reportedOrderIds);
+          const wrote = await kv.set(key, next);
+          if (wrote !== "OK" && wrote !== true) throw new Error("closing-report-state-write-failed");
+        }
+        if (result.skipped) skipped += 1;
+        else sent += 1;
+      } catch (error) {
+        console.error("[closing-report] item failed", { itemId, error: error?.message });
         errors += 1;
       }
     }

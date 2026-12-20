@@ -182,6 +182,9 @@ export async function sendItemReportEmailInternal({
   toOverride,
   subjectPrefix,
   previewOnly,
+  ordersSnapshot,
+  confirmedWindow = false,
+  skipEmpty = false,
 } = {}) {
   if (!resend) return { ok: false, error: "resend-not-configured" };
   if (!kind || !id) return { ok: false, error: "missing-kind-or-id" };
@@ -202,7 +205,7 @@ const from = RESEND_FROM;
     }
   }
 
-  const orders = await loadAllOrdersWithRetry();
+  const orders = ordersSnapshot ?? await loadAllOrdersWithRetry();
 
   // ✅ Filter orders by report channel (test/live_test/live) when provided
   const normMode = (v) => {
@@ -260,6 +263,7 @@ const from = RESEND_FROM;
     categories: [String(kind).toLowerCase()],
     startMs,
     endMs,
+    confirmedWindow,
   });
 
   const wantBase = (s) => String(s || "").toLowerCase().split(":")[0];
@@ -276,6 +280,8 @@ const from = RESEND_FROM;
     );
   });
 
+  const reportedOrderIds = [...new Set(filtered.map(row => row.id).filter(Boolean).map(String))];
+  if (skipEmpty && !filtered.length) return { ok: true, skipped: true, count: 0, reportedOrderIds };
   if (isDirectoryProceedingsCombined) {
     filtered = combineDirectoryProceedingsRows(filtered);
   }
@@ -859,7 +865,11 @@ const today = new Date();
         ? "full history (all orders for this item)"
         : scope === "custom"
           ? "custom date range"
-          : String(scope || "");
+          : scope === "closing-addendum"
+            ? "newly confirmed orders not on the closing report"
+            : confirmedWindow
+              ? "order confirmation date"
+              : String(scope || "");
 
   const coverageText = formatCoverageRange({ startMs, endMs, rows: sorted });
 
@@ -939,6 +949,7 @@ if (scheduledAtIso && allowScheduled && (!payload.attachments || payload.attachm
     return {
       ok: true,
       count: sorted.length,
+      reportedOrderIds,
       to: toList,
       bcc: bccList,
       scheduled_at: (payload.scheduledAt || (payload.scheduledAt || (payload.scheduledAt || payload.scheduled_at || null))),

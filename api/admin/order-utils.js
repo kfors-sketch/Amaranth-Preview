@@ -1,7 +1,8 @@
 // /api/admin/order-utils.js
 import { getStripe } from "./stripe-mode.js";
 import { isFulfillableGrandCourtCheckout } from "./stripe-checkout-completion.js";
-import { cents, kvGetSafe, kvSaddSafe, kvSetSafe, kvSmembersSafe } from "./kv-utils.js";
+import { orderReportTimestamp } from "./report-cutoff.js";
+import { kv, cents, kvGetSafe, kvSaddSafe, kvSetSafe, kvSmembersSafe } from "./kv-utils.js";
 import { sleep } from "./mail-utils.js";
 import { attachImmutableOrderHash } from "./order-hash.js";
 import { baseKey, normalizeKey, parseDateISO } from "./report-utils.js";
@@ -19,7 +20,31 @@ export function clearOrdersCache() {
 
 // Load all orders with a few retries to be safer on cold starts
 export async function loadAllOrdersWithRetry(options = {}) {
-  const { retries = 4, delayMs = 500 } = options;
+  const { retries = 4, delayMs = 500, reportSnapshot = false } = options;
+  if (reportSnapshot) {
+    // Do not advance a report window on a stale or partially read order list.
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const ids = await kv.smembers("orders:index");
+        const snapshot = [];
+        for (let i = 0; i < ids.length; i += 25) {
+          const batch = await Promise.all(ids.slice(i, i + 25).map(async id => {
+            const order = await kv.get(`order:${id}`);
+            if (!order || typeof order !== "object" || !Array.isArray(order.lines)) {
+              throw new Error("incomplete-report-order-snapshot");
+            }
+            return order;
+          }));
+          snapshot.push(...batch);
+        }
+        return snapshot;
+      } catch (error) {
+        if (attempt + 1 >= retries) throw error;
+        await sleep(delayMs);
+      }
+    }
+    throw new Error("report-order-snapshot-unavailable");
+  }
   if (Array.isArray(_ordersCache)) return _ordersCache;
 
   let lastOrders = [];
@@ -250,14 +275,22 @@ export async function saveOrderFromSession(sessionLike, extra = {}) {
     if (pi?.charges?.data?.length) order.charge = pi.charges.data[0].id;
   }
 
-  // Attach immutable hash at end
+  // Write the first confirmation only. Retried or concurrent Stripe events
+  // must not move a saved order to a different window or overwrite its history.
+  order.confirmedAt = Date.now();
   order = attachImmutableOrderHash(order);
-
-  await kvSetSafe(`order:${order.id}`, order);
-  await kvSaddSafe("orders:index", order.id);
-  if (md.receipt_view_hash) {
-    await kvSetSafe(`order:${order.id}:receipt_view_hash`, md.receipt_view_hash);
+  const orderKey = `order:${order.id}`;
+  const inserted = await kv.set(orderKey, order, { nx: true });
+  if (inserted !== "OK" && inserted !== true) {
+    const existing = await kv.get(orderKey);
+    if (!existing?.id) throw new Error("checkout-order-not-persisted");
+    order = existing;
   }
+  await kv.sadd("orders:index", order.id);
+  if (md.receipt_view_hash) {
+    await kv.set(`order:${order.id}:receipt_view_hash`, md.receipt_view_hash);
+  }
+  clearOrdersCache();
   return order;
 }
 
@@ -395,15 +428,16 @@ export function flattenOrderToRows(o) {
 
 export function collectAttendeesFromOrders(
   orders,
-  { includeAddress = false, categories = [], startMs, endMs } = {}
+  { includeAddress = false, categories = [], startMs, endMs, confirmedWindow = false } = {}
 ) {
   const cats = (categories || []).map((c) => String(c || "").toLowerCase()).filter(Boolean);
 
   const allRows = [];
   for (const o of orders || []) {
     const rows = flattenOrderToRows(o);
+    const confirmed = confirmedWindow ? orderReportTimestamp(o) : NaN;
     for (const r of rows) {
-      const t = parseDateISO(r.date);
+      const t = Number.isFinite(confirmed) ? confirmed : parseDateISO(r.date);
       if (startMs && !isNaN(t) && t < startMs) continue;
       if (endMs && !isNaN(t) && t >= endMs) continue;
 
@@ -413,7 +447,8 @@ export function collectAttendeesFromOrders(
       }
 
       const base = {
-        date: r.date,
+        id: r.id,
+        date: Number.isFinite(confirmed) ? new Date(confirmed).toISOString() : r.date,
         attendee: r.attendee,
         attendee_title: r.attendee_title,
         attendee_phone: r.attendee_phone,
