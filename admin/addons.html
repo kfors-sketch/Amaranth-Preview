@@ -42,6 +42,28 @@
     td.actions{white-space:nowrap}
     td.actions .btn{height:34px;padding:0 10px}
     td.actions .btn + .btn{margin-left:6px}
+
+    /* Use the desktop viewport without changing the existing mobile layout. */
+    @media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
+      main.container {
+        max-width: none;
+        width: min(3600px, calc(100% - 48px));
+        padding-inline: 0;
+        box-sizing: border-box;
+      }
+      main.container > .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      main.container > .row > .col { min-width: 0; }
+      main.container > .row > .col.right { position: static; }
+    }
+    @media (min-width: 1680px) and (hover: hover) and (pointer: fine) {
+      main.container > .row {
+        grid-template-columns: minmax(0, 1fr) minmax(400px, 26%);
+      }
+      main.container > .row > .col.right { position: sticky; }
+    }
   </style>
 </head>
 <body>
