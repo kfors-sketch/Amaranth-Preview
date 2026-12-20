@@ -72,6 +72,7 @@ export async function isLockdownBypassed(req) {
 
 function isWriteAction(action) {
   return [
+    "debug_lockdown_write_test",
     "save_feature_flags",
     "purge_orders",
     "save_banquets",
@@ -100,7 +101,7 @@ export async function enforceLockdownIfNeeded(req, res, action, requestId) {
   if (await isLockdownBypassed(req)) return true;
   if (!isWriteAction(action)) return true;
 
-  return !REQ_ERR(res, 423, "lockdown", {
+  REQ_ERR(res, 423, "lockdown", {
     requestId,
     message:
       st.message ||
@@ -108,4 +109,5 @@ export async function enforceLockdownIfNeeded(req, res, action, requestId) {
     updatedAt: st.updatedAt || "",
     action,
   });
+  return false;
 }

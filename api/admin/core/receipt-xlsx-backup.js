@@ -48,7 +48,7 @@ async function sendReceiptXlsxBackup(order) {
     attachments: [
       {
         filename: `receipt-${mode || "test"}-${orderId}.xlsx`,
-        content: xlsxBuf,
+        content: Buffer.from(xlsxBuf).toString("base64"),
         // optional hints; safe if ignored
         content_type:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

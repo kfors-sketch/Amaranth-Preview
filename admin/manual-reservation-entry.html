@@ -159,7 +159,7 @@
     }).filter(l=>l.itemId && l.qty>0);
   }
   function recalc(){
-    const lines=readLines(); const total=lines.reduce((s,l)=>s+(num(l.unitPrice)*num(l.qty)),0); const decor=lines.reduce((s,l)=>s+(num(l.decorationFee)*num(l.qty)),0); const paid=num($('amountPaid').value || total); const bal=Math.max(0,total-paid);
+    const lines=readLines(); const total=lines.reduce((s,l)=>s+(num(l.unitPrice)*num(l.qty)),0); const decor=lines.reduce((s,l)=>s+(num(l.decorationFee)*num(l.qty)),0); const paid=$('amountPaid').dataset.touched ? num($('amountPaid').value) : total; const bal=Math.max(0,total-paid);
     $('totalBox').textContent=money(total); $('decorBox').textContent=money(decor); $('hotelBox').textContent=money(total-decor); $('balanceBox').textContent=money(bal);
     if (!$('amountPaid').dataset.touched) $('amountPaid').value=total.toFixed(2);
   }

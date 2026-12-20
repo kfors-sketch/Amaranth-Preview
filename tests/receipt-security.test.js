@@ -369,8 +369,9 @@ test("valid scheduled report sends once, hides details, and ignores incoming Hos
   const kv=fakeCronKv(),urls=[];
   const fetchImpl=async(url,options)=>{urls.push({url,options});return{ok:true,status:200,json:async()=>({ok:true,sent:2,recipients:["secret@example.test"],attachments:["secret.xlsx"]})};};
   const first=cronResponse();await runScheduledReport({kind:"monthly",action:"send_monthly_chair_reports",req:cronReq("Bearer cron-secret"),res:first,kv,env:cronEnv,fetchImpl,now:new Date("2027-06-15T00:00:00Z")});
-  const second=cronResponse();await runScheduledReport({kind:"monthly",action:"send_monthly_chair_reports",req:cronReq("Bearer cron-secret"),res:second,kv,env:cronEnv,fetchImpl,now:new Date("2027-06-20T00:00:00Z")});
-  assert.equal(urls.length,1);assert.match(urls[0].url,/^https:\/\/trusted\.example\/api\/router/);assert.doesNotMatch(urls[0].url,/attacker/);assert.deepEqual(first.body,{ok:true,period:"2027-06"});assert.equal(second.body.skipped,"already-complete");assert.equal(JSON.stringify(first.body).includes("secret@example"),false);
+  const second=cronResponse();await runScheduledReport({kind:"monthly",action:"send_monthly_chair_reports",req:cronReq("Bearer cron-secret"),res:second,kv,env:cronEnv,fetchImpl,now:new Date("2027-06-15T01:00:00Z")});
+  const following=cronResponse();await runScheduledReport({kind:"monthly",action:"send_monthly_chair_reports",req:cronReq("Bearer cron-secret"),res:following,kv,env:cronEnv,fetchImpl,now:new Date("2027-06-16T00:00:00Z")});
+  assert.equal(following.body.period,"2027-06-16");assert.equal(urls.length,2);assert.match(urls[0].url,/^https:\/\/trusted\.example\/api\/router/);assert.doesNotMatch(urls[0].url,/attacker/);assert.deepEqual(first.body,{ok:true,period:"2027-06-15"});assert.equal(second.body.skipped,"already-complete");assert.equal(JSON.stringify(first.body).includes("secret@example"),false);
 });
 
 test("failed scheduled report is retryable and uses separate monthly/closing keys",async()=>{

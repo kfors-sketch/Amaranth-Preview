@@ -1,5 +1,6 @@
 // /api/admin/debug-router.js
-import { kv, REQ_OK } from "./core.js";
+import { kv, kvGetSafe, REQ_OK, REQ_ERR } from "./core.js";
+import { verifyOrderHash } from "./order-hash.js";
 import { authorizeDebugRoute } from "./debug-auth.js";
 
 import {
@@ -56,6 +57,28 @@ export async function handleDebugRoute(req, res, ctx = {}) {
     }
 
     return REQ_OK(res, { requestId, ok: true, limit, logs });
+  }
+
+  if (type === "debug_order_hash") {
+    const orderId = String(url.searchParams.get("oid") || "").trim();
+    if (!orderId) return REQ_ERR(res, 400, "missing-order-id", { requestId });
+    const order = await kvGetSafe(`order:${orderId}`, null);
+    if (!order) return REQ_ERR(res, 404, "order-not-found", { requestId });
+    const verdict = verifyOrderHash(order);
+    return REQ_OK(res, {
+      requestId, orderId, verified: verdict.ok,
+      reason: verdict.ok ? null : verdict.reason || "hash-mismatch",
+    });
+  }
+
+  if (type === "admin_log_tail") {
+    const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get("limit") || "20", 10) || 20));
+    try {
+      const logs = await kv.lrange("admin:order_patches", 0, limit - 1);
+      return REQ_OK(res, { requestId, ok: true, scope: "court-corrections", logs: logs || [] });
+    } catch (err) {
+      return errResponse(res, 500, "court-correction-log-unavailable", req, err);
+    }
   }
 
   if (type === "debug_token") {

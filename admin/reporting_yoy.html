@@ -448,7 +448,17 @@
     </div>
   </div>
 
+  <script src="/assets/js/admin.js"></script>
   <script>
+    async function fetchYearData(url){
+      const response = await fetch(url, {cache:"no-store", headers:Admin.tokenHeader()});
+      if (response.status === 401) {
+        Admin.clearSession();
+        location.replace("/admin/reporting_login.html");
+      }
+      return response;
+    }
+
     // simple helpers
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -558,7 +568,7 @@
     // ---------- Load index (years + slots) ----------
     async function loadIndex(){
       try{
-        const r = await fetch('/api/router?type=year_index',{cache:'no-store'});
+        const r = await fetchYearData('/api/router?type=year_index');
         const j = await r.json();
         if(!r.ok) throw new Error(j?.error || 'index failed');
         state.index = j || {};
@@ -615,7 +625,7 @@
         if(state.baseYear) params.set('baseYear', state.baseYear);
         if(state.compareYear) params.set('compareYear', state.compareYear);
 
-        const r = await fetch('/api/router?type=year_multi&' + params.toString(), {cache:'no-store'});
+        const r = await fetchYearData('/api/router?type=year_multi&' + params.toString());
         const j = await r.json();
         if(!r.ok) throw new Error(j?.error || 'year_multi failed');
 

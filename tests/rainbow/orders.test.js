@@ -44,7 +44,7 @@ test("Rainbow checkout is test-only and paid orders appear in separate Grand-adm
   const purchaser = { name: "=Sample Person", title: "Sample Title", email: "tester@example.com",
     phone: "717-555-0100", address1: "123 Sample Street", city: "Sample City", state: "PA", postal: "17000", country: "US" };
   const order = { id: randomUUID(), kind: "store", purchaser, totalCents: 1,
-    items: [{ id: "shirt", option: "M", quantity: 2 }, { id: "pin", option: "Standard", quantity: 1 }] };
+    items: [{ id: "sweatpants", option: "M", quantity: 2 }, { id: "crew-socks", option: "One size fits all", quantity: 1 }] };
   assert.equal((await post("checkout", order)).status, 503);
   env.RAINBOW_TEST_ENABLED = "1";
   env.STRIPE_SECRET_KEY_TEST = "sk_live_mock";
@@ -56,7 +56,7 @@ test("Rainbow checkout is test-only and paid orders appear in separate Grand-adm
   assert.equal(sessions.size, 1);
   const [purchase] = sessions.values();
   assert.match(purchase.success_url, /\/rainbow\/store\.html\?stripe_session=/);
-  assert.equal(purchase.amount_total, 4357);
+  assert.equal(purchase.amount_total, 5181);
   assert.equal((await post("confirm", { sessionId: purchase.id })).status, 409);
   purchase.status = "complete";
   purchase.payment_status = "paid";
@@ -66,7 +66,7 @@ test("Rainbow checkout is test-only and paid orders appear in separate Grand-adm
   assert.equal(records.size, 1);
 
   const registration = { id: randomUUID(), kind: "session", purchaser: { ...purchaser, country: "CA" },
-    attendees: [{ ...purchaser, assembly: "Sample Assembly", assemblyNumber: "1", memberType: "voting",
+    attendees: [{ ...purchaser, assembly: "Sample Assembly", assemblyNumber: "1", memberType: "youth",
       lunch: true, notes: "Sample dietary note" }] };
   assert.equal((await post("checkout", registration)).status, 200);
   const session = [...sessions.values()].at(-1);

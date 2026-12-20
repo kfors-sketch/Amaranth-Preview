@@ -277,13 +277,14 @@ export async function handleReportsRoute(req, res, ctx = {}) {
     if (!disableReceiptsZip) {
       try {
         if (shouldSendReceiptZip({ prefs: reportingPrefs, kind: "weekly" })) {
-          receiptsZip.weekly = await emailWeeklyReceiptsZip({ mode: reportMode });
+          receiptsZip.weekly = await emailWeeklyReceiptsZip({ mode: reportMode, scheduled: true });
         }
         if (shouldSendReceiptZip({ prefs: reportingPrefs, kind: "monthly" })) {
-          receiptsZip.monthly = await emailMonthlyReceiptsZip({ mode: reportMode });
+          receiptsZip.monthly = await emailMonthlyReceiptsZip({ mode: reportMode, scheduled: true });
         }
       } catch (e) {
         console.error("receipts_zip_auto_failed", e?.message || e);
+        receiptsZip.failure = { ok: false, error: "receipts-zip-auto-failed" };
       }
     }
 
@@ -292,7 +293,7 @@ export async function handleReportsRoute(req, res, ctx = {}) {
       ok: true,
       sent,
       skipped,
-      errors,
+      errors: errors + Object.values(receiptsZip).filter(result => !result.ok && !result.skipped).length,
       scope: "current-month",
       receiptsZip,
       itemsLog,
@@ -379,6 +380,7 @@ export async function handleReportsRoute(req, res, ctx = {}) {
   }
 
   if (action === "send_end_of_event_reports") {
+    const { mode: reportMode } = await getEffectiveReportMode();
     const now = Date.now();
     const ids = await kvSmembersSafe("itemcfg:index");
     let sent = 0,
@@ -409,6 +411,7 @@ export async function handleReportsRoute(req, res, ctx = {}) {
         id: itemId,
         label,
         scope: "full",
+        mode: reportMode,
       });
       if (result.ok) {
         await kvSetSafe(`itemcfg:${itemId}:end_sent`, new Date().toISOString());

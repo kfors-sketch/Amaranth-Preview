@@ -526,7 +526,7 @@ const today = new Date();
     attachments: [
       {
         filename,
-        content: xlsxBuf,
+        content: Buffer.from(xlsxBuf).toString("base64"),
         content_type:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       },

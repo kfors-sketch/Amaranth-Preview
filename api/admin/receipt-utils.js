@@ -52,8 +52,8 @@ function renderOrderEmailHTML(order) {
     (Number(c || 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
   const logoUrl = absoluteUrl("/assets/img/receipt_logo.svg");
-  const purchaserName = order?.purchaser?.name || "Purchaser";
-  const lines = order.lines || [];
+  const purchaserName = order?.purchaser?.name || (typeof order?.purchaser === "string" ? order.purchaser : order?.customer_name) || "Purchaser";
+  const lines = (order.lines || []).map(line => ({...line, unitPrice: line.unit_price_cents ?? line.unitPrice}));
 
   const topCatalog = [];
   const attendeeGroups = {};
@@ -396,8 +396,15 @@ const RECEIPT_XLSX_HEADER_LABELS = {
   _session: "Session ID",
 };
 
+function receiptCreatedMs(order) {
+  const raw = order?.created ?? order?.createdAt ?? order?.created_at;
+  if (raw == null || raw === "") return NaN;
+  const numeric = Number(raw);
+  return Number.isFinite(numeric) ? numeric : Date.parse(raw);
+}
+
 function deriveYMDParts(createdMs) {
-  const d = new Date(Number(createdMs || Date.now()));
+  const d = new Date(Number.isFinite(Number(createdMs)) ? Number(createdMs) : Date.now());
   const iso = d.toISOString();
   const day = iso.slice(0, 10);
   const year = day.slice(0, 4);
@@ -407,7 +414,7 @@ function deriveYMDParts(createdMs) {
 
 function buildReceiptXlsxRows(order) {
   const o = order || {};
-  const { year, month, day, iso } = deriveYMDParts(o.created || Date.now());
+  const { year, month, day, iso } = deriveYMDParts(receiptCreatedMs(o));
   const mode = String(o.mode || "test").toLowerCase();
   const purchaserName =
     String(o?.purchaser?.name || "").trim() || String(o.customer_email || "").trim();
@@ -418,7 +425,7 @@ function buildReceiptXlsxRows(order) {
   const rows = [];
   for (const li of o.lines || []) {
     const qty = Number(li?.qty || 1);
-    const unit = Number(li?.unitPrice || 0);
+    const unit = Number(li?.unit_price_cents ?? li?.unitPrice ?? 0);
     const lineCents = unit * qty;
 
     const cat = String(li?.category || "other").toLowerCase();
@@ -535,7 +542,7 @@ const from = RESEND_FROM;
     attachments: [
       {
         filename: `receipt-${mode || "test"}-${orderId}.xlsx`,
-        content: xlsxBuf,
+        content: Buffer.from(xlsxBuf).toString("base64"),
         // optional hints; safe if ignored
         content_type:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -669,6 +676,7 @@ export {
   RECEIPT_XLSX_HEADERS,
   RECEIPT_XLSX_HEADER_LABELS,
   deriveYMDParts,
+  receiptCreatedMs,
   buildReceiptXlsxRows,
   receiptXlsxSentKey,
   sendReceiptXlsxBackup,

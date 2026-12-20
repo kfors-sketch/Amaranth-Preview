@@ -828,7 +828,8 @@ const today = new Date();
   const adminBccBase = safeSplit(
     effective.REPORTS_BCC || process.env.REPORTS_BCC || ""
   );
-  const bccList = adminBccBase.filter((addr) => !toList.includes(addr));
+  const bccList = Array.isArray(toOverride) && toOverride.length
+    ? [] : adminBccBase.filter((addr) => !toList.includes(addr));
 
   if (!toList.length && !bccList.length) return { ok: false, error: "no-recipient" };
 
@@ -877,13 +878,13 @@ const today = new Date();
     from: from,
     to: toList.length ? toList : bccList,
     bcc: toList.length && bccList.length ? bccList : undefined,
-    subject,
+    subject: emailSubject,
     html: tablePreview,
     reply_to: REPLY_TO || undefined,
     attachments: [
       {
         filename,
-        content: xlsxBuf,
+        content: Buffer.from(xlsxBuf).toString("base64"),
         content_type:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       },

@@ -211,53 +211,15 @@ function computeWeeklyWindow(now, lastWindowEndMs) {
  * This is intentionally calendar-based (not “every 14 days”), matching your prior file.
  */
 function computeBiweeklyWindow(now, lastWindowEndMs) {
-  const nowMs = now.getTime();
   const monthStart = startOfCurrentMonthUTC(now);
-  const midPoint = addDays(monthStart, 15); // 1st 00:00Z + 15 days => 16th 00:00Z
-  const nextMonthStart = startOfNextMonthUTC(now);
-
-  // First time ever: only send after we’ve reached the midpoint (so we can deliver 1st–15th).
-  if (lastWindowEndMs == null) {
-    if (nowMs < midPoint) return { skip: true, reason: "Not due yet" };
-    return {
-      skip: false,
-      startMs: monthStart,
-      endMs: midPoint,
-      label: "Biweekly (1st–15th)",
-    };
-  }
-
-  const lastEnd = lastWindowEndMs;
-
-  // Catch-up to midpoint
-  if (lastEnd < midPoint) {
-    if (nowMs < midPoint) return { skip: true, reason: "Not due yet" };
-    const startMs = lastEnd;
-    const endMs = midPoint;
-    if (endMs <= startMs) return { skip: true, reason: "Not due yet" };
-    return {
-      skip: false,
-      startMs,
-      endMs,
-      label: "Biweekly (1st–15th, catch-up)",
-    };
-  }
-
-  // Second half: only send after month ends (so we can deliver 16th–end)
-  if (lastEnd < nextMonthStart) {
-    if (nowMs < nextMonthStart) return { skip: true, reason: "Not due yet" };
-    const startMs = lastEnd;
-    const endMs = nextMonthStart;
-    if (endMs <= startMs) return { skip: true, reason: "Not due yet" };
-    return {
-      skip: false,
-      startMs,
-      endMs,
-      label: "Biweekly (16th–end)",
-    };
-  }
-
-  return { skip: true, reason: "Not due yet" };
+  const midpoint = addDays(monthStart, 15); // 16th at 00:00 UTC
+  const previousMidpoint = addDays(startOfPreviousMonthUTC(now), 15);
+  const afterMidpoint = now.getTime() >= midpoint;
+  const endMs = afterMidpoint ? midpoint : monthStart;
+  const startMs = lastWindowEndMs ?? (afterMidpoint ? monthStart : previousMidpoint);
+  if (endMs <= startMs) return { skip: true, reason: "Not due yet" };
+  return { skip: false, startMs, endMs, label: afterMidpoint
+    ? "Biweekly (1st–15th)" : "Biweekly (16th–end)" };
 }
 
 function computeMonthlyWindow(now, lastWindowEndMs) {

@@ -16,12 +16,18 @@
     }
   };
 
+  Admin.clearSession = function clearSession() {
+    localStorage.removeItem("amaranth_report_token");
+    localStorage.removeItem("amaranth_report_token_exp");
+    localStorage.removeItem("amaranth_admin_pw_ok");
+  };
+
   // ---- Logout helper ----
   Admin.attachLogout = function attachLogout(btnSelector, loginPath = "/admin/reporting_login.html") {
     const btn = document.querySelector(btnSelector);
     if (!btn) return;
     btn.addEventListener("click", () => {
-      localStorage.removeItem("amaranth_admin_pw_ok");
+      Admin.clearSession();
       location.href = loginPath;
     });
   };

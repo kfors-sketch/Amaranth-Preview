@@ -40,6 +40,11 @@ export async function handleAdminToolsRoute(req, res, ctx = {}) {
 
   if (req.method !== "POST") return false;
 
+  // Deliberately read-only; the top-level router applies the same lockdown guard.
+  if (action === "debug_lockdown_write_test") {
+    return REQ_OK(res, { requestId, ok: true, message: "Lockdown did not block this request. No data was written." });
+  }
+
   // Patch older orders with missing Court/Court# (admin-only via router pre-check).
   if (action === "admin_patch_order_court") {
     const orderId = String(body?.orderId || body?.id || "").trim();

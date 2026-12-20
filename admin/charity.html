@@ -92,6 +92,7 @@
           <input id="fileImport" type="file" accept=".json,application/json" style="display:none" />
           <button id="btnRefresh" class="btn ghost">Refresh from Server</button>
           <button id="btnSyncFiles" class="btn ghost" title="Sync products from site file (/assets/js/charity.js)">Sync from Site Files</button>
+          <label for="itemVisibility">Show items</label> <select id="itemVisibility"><option value="active">Active</option><option value="inactive">Archived / inactive</option><option value="all">All</option></select>
           <span id="listMsg" class="muted"></span>
         </div>
 
@@ -117,7 +118,7 @@
             <tbody id="tbody"></tbody>
           </table>
           <div class="hint" style="margin-top:8px">
-            Showing <b>active</b> products only. Archiving keeps history for YoY.
+            Use Show items to find archived or inactive records. Archiving keeps history for YoY.
           </div>
         </div>
       </section>
@@ -558,8 +559,11 @@
   let current = null;
   let isNew = true;
 
+  document.getElementById("itemVisibility").addEventListener("change", renderList);
+
   function viewList(){
-    return modelAll.filter(p => p.active !== false);
+    const filter = document.getElementById("itemVisibility").value;
+    return modelAll.filter(item => filter === "all" || (filter === "active" ? item.active !== false : item.active === false));
   }
 
   // ---- Initial Load (server first, then file fallback; allow empty array from server) ----
@@ -636,7 +640,7 @@
     });
 
     if(!list.length){
-      tb.innerHTML = '<tr><td colspan="12" class="muted">No active products — click “New” to create one.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="12" class="muted">No products match this filter — click “New” to create one.</td></tr>';
       return;
     }
 
@@ -973,6 +977,11 @@ async function onArchive(e){
     if(err){ document.getElementById('editMsg').textContent = err; return; }
 
     const idx = modelAll.findIndex(x => x.id === o.id);
+    if (idx >= 0 && (isNew || !current || current.id !== o.id)) {
+      document.getElementById('editMsg').textContent = 'This ID already exists. Choose a unique ID to avoid overwriting an existing item.';
+      return;
+    }
+
     if(idx >= 0){ modelAll[idx] = {...modelAll[idx], ...o}; }
     else{ modelAll.push(o); isNew = false; current = o; document.getElementById('modeChip').textContent = 'Edit'; }
 
@@ -987,7 +996,7 @@ async function onArchive(e){
     }
   });
 
-  // Sync from site files (imports /assets/js/charity.js into server as full history set)
+  // Explicitly add missing static items without replacing saved records.
   document.getElementById('btnSyncFiles').addEventListener('click', async ()=>{
     const fileItems = Array.isArray(window.CHARITY_ITEMS) ? window.CHARITY_ITEMS : [];
     const msg = document.getElementById('listMsg');
@@ -996,13 +1005,29 @@ async function onArchive(e){
     if (msg) msg.textContent = 'Syncing from site files…';
     try{
       const normalized = normalizeAll(fileItems);
-
-      // Replace modelAll with file set (acts like "import from file")
-      modelAll = normalized;
-
-      await persistAll();
-
-      if (msg) msg.textContent = `Synced ${normalized.length} item(s) from file.`;
+      const existing = new Set(modelAll.map(item => item.id));
+      const additions = normalized.filter(item => {
+        if (!item.id || existing.has(item.id)) return false;
+        existing.add(item.id);
+        return true;
+      });
+      if (!additions.length) {
+        if (msg) msg.textContent = 'No new items to sync. Existing items were kept.';
+        return;
+      }
+      if (!confirm(`Add ${additions.length} new item(s) from site files? Existing and archived items will be kept.`)) {
+        if (msg) msg.textContent = 'Sync canceled.';
+        return;
+      }
+      const previous = modelAll;
+      modelAll = [...modelAll, ...additions];
+      try {
+        await persistAll();
+      } catch (error) {
+        modelAll = previous;
+        throw error;
+      }
+      if (msg) msg.textContent = `Added ${additions.length} item(s) from site files. Existing items were kept.`;
       renderList();
       startNew();
     }catch(e){
@@ -1022,32 +1047,5 @@ async function onArchive(e){
   loadInitial();
   </script>
 
-<script>
-// AUTO-SEED: if KV is empty for this category, seed once from the bundled CHARITY_ITEMS list.
-(async function autoSeedIfEmpty(){
-  try{
-    // Only runs on admin pages (requires token)
-    const token = (window.Admin && typeof window.Admin.tokenHeader === "function") ? window.Admin.tokenHeader() : null;
-    if (!token) return;
-
-    const r = await fetch("/api/router?type=catalog_items&cat=charity", { cache: "no-store" });
-    const j = await r.json().catch(()=>null);
-    const existing = (j && Array.isArray(j.items)) ? j.items : [];
-    if (existing.length) return;
-
-    const seed = Array.isArray(window.CHARITY_ITEMS) ? window.CHARITY_ITEMS : [];
-    if (!seed.length) return;
-
-    console.log("[admin:charity] auto-seeding", seed.length, "items from CHARITY_ITEMS");
-    await fetch("/api/router?action=save_catalog_items&cat=charity", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(token||{}) },
-      body: JSON.stringify({ items: seed })
-    });
-    // reload so UI shows seeded items
-    location.reload();
-  }catch(e){ console.warn("[admin:charity] auto-seed failed", e); }
-})();
-</script>
 </body>
 </html>

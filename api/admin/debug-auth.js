@@ -2,7 +2,7 @@ export const DEBUG_ROUTE_TYPES = Object.freeze([
   "smoketest", "lastmail", "debug_mail_recent", "debug_token",
   "debug_stripe", "debug_resend", "debug_scheduler",
   "debug_orders_health", "debug_itemcfg_health", "debug_scheduler_dry_run",
-  "debug_chair_preview", "debug_order_preview", "debug_webhook_preview",
+  "debug_order_hash", "admin_log_tail", "debug_chair_preview", "debug_order_preview", "debug_webhook_preview",
 ]);
 
 const DEBUG_ROUTE_SET = new Set(DEBUG_ROUTE_TYPES);

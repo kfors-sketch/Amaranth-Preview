@@ -78,7 +78,7 @@
       btnRefundPreview,
     ];
     buttons.forEach((b) => {
-      if (!b) return;
+      if (!b || b.hasAttribute("data-unavailable")) return;
       b.disabled = disabled;
     });
   }
@@ -268,10 +268,7 @@
     if (!Number.isFinite(limit) || limit <= 0) limit = 20;
 
     const qs =
-      "?type=debug_find_orders&q=" +
-      encodeURIComponent(q) +
-      "&limit=" +
-      encodeURIComponent(limit);
+      "?type=orders&q=" + encodeURIComponent(q);
 
     try {
       const data = await fetchJson(
@@ -284,7 +281,8 @@
         },
         "Searching orders…"
       );
-      showJSON("Order search: " + q, data);
+      const rows = Array.isArray(data) ? data : data?.rows;
+      showJSON("Order search: " + q, Array.isArray(rows) ? rows.slice(0, Math.min(limit, 100)) : []);
     } catch (e) {
       showError("Order search error", e);
     }
@@ -293,7 +291,7 @@
   // Chair routing snapshot
   async function runChairRouting() {
     // Prefer a dedicated debug_chair_routing handler if implemented.
-    const qs = "?type=debug_chair_routing";
+    const qs = "?type=debug_itemcfg_health";
 
     try {
       const data = await fetchJson(
@@ -306,7 +304,7 @@
         },
         "Loading chair routing…"
       );
-      showJSON("Chair routing snapshot", data);
+      showJSON("Chair routing health", data);
     } catch (e) {
       showError("Chair routing error", e);
     }

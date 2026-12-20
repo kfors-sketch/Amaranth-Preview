@@ -14,8 +14,9 @@ export function authorizeCronRequest(req, secret) {
 }
 
 function periodFor(kind, now) {
-  const iso = now.toISOString();
-  return kind === "monthly" ? iso.slice(0, 7) : iso.slice(0, 10);
+  // The historically named "monthly" route runs the scheduler for all
+  // frequencies. Deduplicate the run by day; item windows dedupe each report.
+  return now.toISOString().slice(0, 10);
 }
 
 export async function runScheduledReport({

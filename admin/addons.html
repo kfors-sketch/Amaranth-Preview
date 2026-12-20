@@ -90,6 +90,7 @@
           <label class="btn ghost" for="fileImport" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">Import JSON</label>
           <input id="fileImport" type="file" accept=".json,application/json" style="display:none" />
           <button id="btnRefresh" class="btn ghost">Refresh from Server</button>
+          <label for="itemVisibility">Show items</label> <select id="itemVisibility"><option value="active">Active</option><option value="inactive">Archived / inactive</option><option value="all">All</option></select>
           <span id="listMsg" class="muted"></span>
         </div>
 
@@ -112,7 +113,7 @@
             <tbody id="tbody"></tbody>
           </table>
           <div class="hint" style="margin-top:8px">
-            Showing <b>active</b> add-ons only. Archiving keeps history for YoY.
+            Use Show items to find archived or inactive records. Archiving keeps history for YoY.
           </div>
         </div>
       </section>
@@ -555,8 +556,11 @@
   let current = null;
   let isNew = true;
 
+  document.getElementById("itemVisibility").addEventListener("change", renderList);
+
   function viewList(){
-    return modelAll.filter(a => a.active !== false);
+    const filter = document.getElementById("itemVisibility").value;
+    return modelAll.filter(item => filter === "all" || (filter === "active" ? item.active !== false : item.active === false));
   }
 
   // ---- Initial Load (keep empty-array fix; but preserve history) ----
@@ -661,7 +665,7 @@
     });
 
     if(!list.length){
-      tb.innerHTML = '<tr><td colspan="10" class="muted">No active add-ons — click “New” to create one.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="10" class="muted">No add-ons match this filter — click “New” to create one.</td></tr>';
       return;
     }
 

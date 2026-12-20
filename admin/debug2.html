@@ -236,7 +236,7 @@
         <small>Requires a debug handler like <code>?type=debug_kv_peek&amp;key=...</code>.</small>
 
         <div class="btn-row" style="margin-top:8px;">
-          <button id="btnKvPeek" class="primary">Load KV Key</button>
+          <button id="btnKvPeek" class="primary" data-unavailable disabled>KV Peek unavailable</button>
         </div>
       </div>
 
@@ -294,7 +294,7 @@
       </div>
 
       <div class="card">
-        <h3>Chair Routing Snapshot <span class="badge">GET ?type=debug_chair_routing</span></h3>
+        <h3>Chair Routing Health <span class="badge">Checks report item configuration</span></h3>
         <p>
           Shows each registered item’s chair emails, publish window, and
           <code>reportFrequency</code>, so you can see where reports are going.
@@ -304,7 +304,7 @@
           or by reusing <code>debug_itemcfg_health</code>.
         </p>
         <div class="btn-row">
-          <button id="btnChairRouting" class="primary">Load Chair Routing</button>
+          <button id="btnChairRouting" class="primary">Check Chair Routing</button>
         </div>
       </div>
 
@@ -387,16 +387,16 @@
 
       <!-- Orders & Payments ------------------------------------------------- -->
       <div class="card">
-        <h3>Order Search <span class="badge">GET ?type=debug_find_orders</span></h3>
+        <h3>Order Search <span class="badge">Filtered order lines</span></h3>
         <p>
           Finds recent orders by purchaser, attendee, email, or partial ID.
           Returns a small list with IDs and basic info.
         </p>
         <label for="orderSearchQuery">Search query</label>
-        <input type="text" id="orderSearchQuery" placeholder="email, name, or part of order ID" />
+        <input type="text" id="orderSearchQuery" placeholder="name, item, status, or notes" />
         <label for="orderSearchLimit" style="margin-top:8px;">Max results</label>
         <input type="text" id="orderSearchLimit" value="20" />
-        <small>Requires <code>?type=debug_find_orders&amp;q=...&amp;limit=...</code>.</small>
+        <small>Searches the same rows as the Reporting Dashboard.</small>
         <div class="btn-row" style="margin-top:8px;">
           <button id="btnOrderSearch" class="primary">Search Orders</button>
         </div>
@@ -411,7 +411,7 @@
         <input type="text" id="piPreviewId" placeholder="pi_123..." />
         <small>Requires a handler like <code>?type=debug_pi_preview&amp;pi_id=...</code>.</small>
         <div class="btn-row" style="margin-top:8px;">
-          <button id="btnPiPreview" class="primary">Run PI Preview</button>
+          <button id="btnPiPreview" class="primary" data-unavailable disabled>Payment preview unavailable</button>
         </div>
       </div>
 
@@ -427,7 +427,7 @@
           <code>debug_order_preview</code> and include refund rows.
         </small>
         <div class="btn-row" style="margin-top:8px;">
-          <button id="btnRefundPreview" class="primary">Run Order + Refunds Preview</button>
+          <button id="btnRefundPreview" class="primary" data-unavailable disabled>Combined preview unavailable</button>
         </div>
       </div>
 

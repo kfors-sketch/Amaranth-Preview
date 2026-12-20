@@ -432,14 +432,14 @@
   
   // ---------- Visits ----------
   function formatVisitsSummary(data) {
-    if (!data || !data.days) return "No data";
+    if (!data || !Array.isArray(data.rows)) return "No data";
     const lines = [];
     lines.push(`Mode: ${data.mode}`);
-    lines.push(`Total (range): ${data.totalRange ?? ""}`);
-    lines.push(`Unique (range): ${data.uniqueRange ?? ""}`);
+    lines.push(`Total visits (range): ${data.rows.reduce((sum, row) => sum + (Number(row.total) || 0), 0)}`);
+    lines.push("Unique visitors are shown per day.");
     lines.push("");
-    for (const d of data.days) {
-      const date = d.date || "";
+    for (const d of data.rows) {
+      const date = d.day || "";
       const t = (d.total ?? "");
       const u = (d.unique ?? "");
       lines.push(`${date}  total=${t}  unique=${u}`);

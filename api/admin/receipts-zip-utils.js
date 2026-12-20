@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { resend, RESEND_FROM, REPLY_TO, EMAIL_RECEIPTS, sendWithRetry } from "./mail-utils.js";
 import { kvGetSafe, kvSetSafe } from "./kv-utils.js";
 import { loadAllOrdersWithRetry } from "./order-utils.js";
-import { renderOrderEmailHTML, RECEIPT_XLSX_HEADERS, RECEIPT_XLSX_HEADER_LABELS, buildReceiptXlsxRows } from "./receipt-utils.js";
+import { renderOrderEmailHTML, receiptCreatedMs, RECEIPT_XLSX_HEADERS, RECEIPT_XLSX_HEADER_LABELS, buildReceiptXlsxRows } from "./receipt-utils.js";
 import { objectsToXlsxBuffer } from "./export-utils.js";
 
 // ---------------------------------------------------------------------------
@@ -59,7 +59,7 @@ function monthlyReceiptsZipSentKey(mode, month) {
   return `receiptszip:monthly:${m}:${mm}`;
 }
 
-async function emailWeeklyReceiptsZip({ mode = "test" } = {}) {
+async function emailWeeklyReceiptsZip({ mode = "test", scheduled = false } = {}) {
   if (!resend) return { ok: false, error: "resend-not-configured" };
   if (!EMAIL_RECEIPTS) return { ok: false, error: "EMAIL_RECEIPTS-not-configured" };
 
@@ -72,9 +72,8 @@ async function emailWeeklyReceiptsZip({ mode = "test" } = {}) {
   const weekKey = weekKeyUTC(_prevWeekNow);
   const { startMs, endMs } = weekRangeUTC(_prevWeekNow);
 
-  // ✅ LIVE/LIVE_TEST: only send once per month (even if cron runs daily)
-  // TEST: allowed to send repeatedly (useful while testing)
-  const enforceMonthlyOnce = wantMode === "live" || wantMode === "live_test";
+  // Scheduled invocations deduplicate per period in every channel. Manual test sends may repeat.
+  const enforceMonthlyOnce = scheduled || wantMode === "live" || wantMode === "live_test";
   const sentKey = weeklyReceiptsZipSentKey(wantMode, weekKey);
 
   if (enforceMonthlyOnce) {
@@ -90,7 +89,8 @@ async function emailWeeklyReceiptsZip({ mode = "test" } = {}) {
   for (const o of orders) {
     const om = String(o.mode || "test").toLowerCase();
     if (om !== wantMode) continue;
-    if (o.created < startMs || o.created >= endMs) continue;
+    const createdMs = receiptCreatedMs(o);
+    if (!Number.isFinite(createdMs) || createdMs < startMs || createdMs >= endMs) continue;
 
     const html = renderOrderEmailHTML(o);
     zip.file(`receipt-${wantMode}-${o.id}.html`, html);
@@ -136,7 +136,7 @@ const from = RESEND_FROM;
   );
 
   if (retry.ok) {
-    // ✅ Mark as sent (LIVE/LIVE_TEST only) so daily cron won't re-send
+    // Mark the completed period so the daily job does not resend it.
     if (enforceMonthlyOnce) {
       await kvSetSafe(sentKey, {
         sentAt: new Date().toISOString(),
@@ -154,17 +154,20 @@ const from = RESEND_FROM;
 
 
 
-async function emailMonthlyReceiptsZip({ mode = "test" } = {}) {
+async function emailMonthlyReceiptsZip({ mode = "test", scheduled = false } = {}) {
   if (!resend) return { ok: false, error: "resend-not-configured" };
   if (!EMAIL_RECEIPTS) return { ok: false, error: "EMAIL_RECEIPTS-not-configured" };
 
   const orders = await loadAllOrdersWithRetry();
   const wantMode = String(mode || "test").toLowerCase();
-  const nowMonth = monthIdUTC(Date.now());
+  const now = new Date();
+  const reportMonth = scheduled
+    ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)
+    : now.getTime();
+  const nowMonth = monthIdUTC(reportMonth);
 
-  // ✅ LIVE/LIVE_TEST: only send once per month (even if cron runs daily)
-  // TEST: allowed to send repeatedly (useful while testing)
-  const enforceMonthlyOnce = wantMode === "live" || wantMode === "live_test";
+  // Scheduled invocations deduplicate per period in every channel. Manual test sends may repeat.
+  const enforceMonthlyOnce = scheduled || wantMode === "live" || wantMode === "live_test";
   const sentKey = monthlyReceiptsZipSentKey(wantMode, nowMonth);
 
   if (enforceMonthlyOnce) {
@@ -180,7 +183,8 @@ async function emailMonthlyReceiptsZip({ mode = "test" } = {}) {
   for (const o of orders) {
     const om = String(o.mode || "test").toLowerCase();
     if (om !== wantMode) continue;
-    if (monthIdUTC(o.created) !== nowMonth) continue;
+    const createdMs = receiptCreatedMs(o);
+    if (!Number.isFinite(createdMs) || monthIdUTC(createdMs) !== nowMonth) continue;
 
     const html = renderOrderEmailHTML(o);
     zip.file(`receipt-${wantMode}-${o.id}.html`, html);
@@ -226,7 +230,7 @@ const from = RESEND_FROM;
   );
 
   if (retry.ok) {
-    // ✅ Mark as sent (LIVE/LIVE_TEST only) so daily cron won't re-send
+    // Mark the completed period so the daily job does not resend it.
     if (enforceMonthlyOnce) {
       await kvSetSafe(sentKey, {
         sentAt: new Date().toISOString(),

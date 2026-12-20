@@ -98,7 +98,10 @@ function aggregateYoy(orders, catalog, years, category, slot) {
   const buckets = new Map(), totals = new Map();
   const make = () => ({amount:0,items:0,orderSet:new Set(),buyerSet:new Set()});
   const add = (b,o,l) => {
-    b.amount += Number(l.gross ?? Number(l.unitPrice || 0)*Number(l.qty || 1))/100;
+    const cents = l.gross ?? l.amount_cents ?? l.total_cents ??
+      (l.unit_price_cents != null ? Number(l.unit_price_cents) * Number(l.qty || 1) : null) ??
+      Number(l.unitPrice || 0) * Number(l.qty || 1);
+    b.amount += Number(cents) / 100;
     b.items += Number(l.qty || 1);
     b.orderSet.add(o.id);
     const buyer = text(o.purchaser?.email || o.customer_email).toLowerCase();
