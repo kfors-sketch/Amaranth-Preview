@@ -97,7 +97,9 @@
     }
 
     loadReceipt().then(receipt => {
-      status.textContent = 'Payment confirmed.';
+      status.textContent = Number(receipt.amount_total) === 0
+        ? 'Order confirmed. No payment was required.'
+        : 'Payment confirmed.';
 
       // Clear cart after the confirmed receipt is available
       try {
@@ -125,7 +127,7 @@
     }).catch(err => {
       status.textContent = err && err.message === 'receipt-access-denied'
         ? 'This receipt link is not valid.'
-        : 'Payment received. Your receipt is still being prepared and will also be emailed.';
+        : 'Your receipt is still being prepared and will also be emailed.';
     });
     return;
   }

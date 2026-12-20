@@ -122,9 +122,9 @@ test("public success page uses only scoped customer receipt access", () => {
   assert.match(activePrefix, /receipt_token/);
 });
 
-test("saved order requires Stripe paid status", () => {
+test("saved order uses the verified Stripe checkout completion check", () => {
   const source = fs.readFileSync(new URL("../api/admin/order-utils.js", import.meta.url), "utf8");
-  assert.match(source, /payment_status !== "paid"/);
+  assert.match(source, /if \(!isFulfillableGrandCourtCheckout\(s\)\)/);
   assert.match(source, /checkout-session-not-paid/);
 });
 

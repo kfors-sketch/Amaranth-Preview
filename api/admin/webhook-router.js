@@ -1,5 +1,6 @@
 // /api/admin/webhook-router.js
 import { scope, saveRainbowPayment } from "../rainbow/payment.js";
+import { isFulfillableGrandCourtCheckout } from "./stripe-checkout-completion.js";
 import {
   REQ_OK,
   REQ_ERR,
@@ -81,11 +82,11 @@ export async function handleWebhookRoute(req, res, ctx = {}) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
-        if (session?.payment_status !== "paid") break;
-        if (session.metadata?.site_scope === scope) {
-          await saveRainbowPayment(session);
+        if (session?.metadata?.site_scope === scope) {
+          if (session.payment_status === "paid") await saveRainbowPayment(session);
           break;
         }
+        if (!isFulfillableGrandCourtCheckout(session)) break;
         const mode =
           typeof resolveModeFromSession === "function"
             ? await resolveModeFromSession(session)

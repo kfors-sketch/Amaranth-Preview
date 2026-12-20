@@ -23,10 +23,15 @@ function findVariant(item, line) {
   ) || null;
 }
 
-function configuredPrice(item, line, kind) {
+function isTransportationItem(item) {
+  return norm(item?.type) === "transportation" || norm(item?.category) === "transportation";
+}
+
+function configuredPrice(item, line) {
   const meta = line?.meta || {};
   const priceMode = norm(item?.priceMode || item?.paymentMode || line?.priceMode || "fixed");
   const variant = findVariant(item, line);
+  if (isTransportationItem(item) && ["free", "request"].includes(priceMode)) return 0;
   if (variant) return money(variant.price ?? item.price ?? 0);
 
   if (priceMode === "none") return 0;
@@ -52,7 +57,7 @@ function configuredPrice(item, line, kind) {
   }
 
   const price = money(item?.price ?? 0);
-  if (price < 0 || (!price && kind !== "transportation")) throw new Error(`invalid-price:${item.id}`);
+  if (price <= 0) throw new Error(`invalid-price:${item.id}`);
   return price;
 }
 
@@ -86,7 +91,9 @@ export function resolveCheckoutLines({ lines, catalogs, nowMs = Date.now() }) {
     const list = catalogs[kind] || catalogs.catalog || [];
     const item = list.find((candidate) => String(candidate?.id || "") === String(original.itemId || ""));
     if (!item) throw new Error(`unknown-item:${original.itemId || ""}`);
-    if (!isOpen(item, nowMs)) throw new Error(`item-unavailable:${item.id}`);
+    if (!isOpen(item, nowMs) || (isTransportationItem(item) && item.transportation?.enabled === false)) {
+      throw new Error(`item-unavailable:${item.id}`);
+    }
 
     const qty = validateQuantity(item, original, kindRaw || kind);
     const attendeeKey = String(original.attendeeId || "");
@@ -97,7 +104,7 @@ export function resolveCheckoutLines({ lines, catalogs, nowMs = Date.now() }) {
       throw new Error(`quantity-limit:${item.id}`);
     }
     quantities.set(quantityKey, aggregateQty);
-    const unitPrice = configuredPrice(item, original, kindRaw || kind);
+    const unitPrice = configuredPrice(item, original);
     const resolved = {
       ...original,
       itemId: item.id,

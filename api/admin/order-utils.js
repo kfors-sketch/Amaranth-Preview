@@ -1,5 +1,6 @@
 // /api/admin/order-utils.js
 import { getStripe } from "./stripe-mode.js";
+import { isFulfillableGrandCourtCheckout } from "./stripe-checkout-completion.js";
 import { cents, kvGetSafe, kvSaddSafe, kvSetSafe, kvSmembersSafe } from "./kv-utils.js";
 import { sleep } from "./mail-utils.js";
 import { attachImmutableOrderHash } from "./order-hash.js";
@@ -68,7 +69,7 @@ export async function saveOrderFromSession(sessionLike, extra = {}) {
   const sid = typeof sessionLike === "string" ? sessionLike : sessionLike.id;
   const { session: s, lineItems } = await fetchSessionAndItems(stripe, sid);
 
-  if (s?.mode !== "payment" || s?.payment_status !== "paid") {
+  if (!isFulfillableGrandCourtCheckout(s)) {
     const err = new Error("checkout-session-not-paid");
     err.code = "checkout-session-not-paid";
     throw err;
