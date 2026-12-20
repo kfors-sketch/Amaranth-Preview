@@ -1034,6 +1034,11 @@
     if(err){ document.getElementById('editMsg').textContent = err; return; }
 
     const idx = modelAll.findIndex(x => x.id === o.id);
+    if (idx >= 0 && (isNew || !current || current.id !== o.id)) {
+      document.getElementById('editMsg').textContent = 'This ID already exists. Choose a unique ID to avoid overwriting an existing item.';
+      return;
+    }
+
     if(idx >= 0){
       modelAll[idx] = {...modelAll[idx], ...o};
     }else{
