@@ -931,6 +931,30 @@ const fee = feeCents / 100;
     return { lines, fees };
   }
 
+  function showCheckoutNotice(message) {
+    if (typeof message !== "string" || !message.trim()) return false;
+    const notice = document.getElementById("checkoutNotice");
+    const redirectHint = document.getElementById("checkoutRedirectHint");
+    const button = document.getElementById("checkout");
+    if (!notice || !button) return false;
+    notice.textContent = message;
+    notice.hidden = false;
+    if (redirectHint) redirectHint.hidden = true;
+    button.disabled = true;
+    button.textContent = "Checkout not open";
+    return true;
+  }
+
+  async function loadCheckoutNotice() {
+    try {
+      const response = await fetch("/api/router?type=stripe_pubkey", { cache: "no-store" });
+      if (response.ok) showCheckoutNotice((await response.json()).checkoutNotice);
+    } catch (_) {
+      // A temporary status read failure must not hide the checkout error.
+      // The checkout API repeats this check before creating any session.
+    }
+  }
+
   async function goToCheckout() {
     const btn = document.getElementById("checkout");
     const status = document.getElementById("checkoutStatus");
@@ -1006,6 +1030,10 @@ const fee = feeCents / 100;
       const j = await readJsonSafe(r);
 
       if (!r.ok) {
+        if (j?.error === "checkout-not-open" && showCheckoutNotice(j.message)) {
+          setStatus("", false);
+          return;
+        }
         // show best possible router reason (never "[object Object]")
         const msg = explainApiError(j) || "Payment server error";
         throw new Error(msg);
@@ -1089,7 +1117,10 @@ const fee = feeCents / 100;
 
     // Wire checkout button
     const btn = document.getElementById("checkout");
-    if (btn) btn.addEventListener("click", goToCheckout);
+    if (btn) {
+      btn.addEventListener("click", goToCheckout);
+      void loadCheckoutNotice();
+    }
   });
 
   // --- Auto-resync when returning to this tab or when storage changes ---

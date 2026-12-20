@@ -8,6 +8,7 @@ import {
 } from "./core.js";
 
 import { storeTransportationPayload } from "./transportation.js";
+import { publicCheckoutNotice } from "./public-checkout-notice.js";
 import {
   calculateProcessingFeeCents,
   loadCheckoutCatalogs,
@@ -31,6 +32,9 @@ export async function handleCheckoutRoute(req, res, ctx = {}) {
             .update(receiptViewToken, "utf8")
             .digest("hex");
           const orderChannel = await getEffectiveOrderChannel().catch(() => "test");
+
+          const notice = publicCheckoutNotice(orderChannel);
+          if (notice) return REQ_ERR(res, 503, "checkout-not-open", { requestId, message: notice });
 
           const stripe = await getStripe(orderChannel);
           if (!stripe)

@@ -219,11 +219,12 @@
         your Stripe payment summary.
       </div>
 
+      <p id="checkoutNotice" role="status" hidden style="padding:12px;background:#fff5db;border:1px solid #eab34d;border-radius:8px;"></p>
       <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
         <button id="checkout" class="btn btn-primary mt">Go to Checkout</button>
         <span id="checkoutStatus" class="tiny"></span>
       </div>
-      <p class="tiny">You’ll be redirected to Stripe’s secure checkout.</p>
+      <p id="checkoutRedirectHint" class="tiny">You’ll be redirected to Stripe’s secure checkout.</p>
     </section>
   </main>
 
@@ -281,7 +282,7 @@
   <!-- Order page logic (rendering + shipping + checkout) -->
   <script src="/assets/js/supplies.js"></script>
   <script src="/assets/js/charity.js"></script>
-  <script src="/assets/js/order-page.js"></script>
+  <script src="/assets/js/order-page.js?v=checkout-opening-notice"></script>
 
   <!-- Page-specific wiring: phone formatting + international fee notice -->
   <script>

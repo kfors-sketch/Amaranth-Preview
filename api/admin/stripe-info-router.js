@@ -6,6 +6,7 @@ import {
   getStripePublishableKey,
   getEffectiveOrderChannel,
 } from "./core.js";
+import { publicCheckoutNotice } from "./public-checkout-notice.js";
 
 // Stripe session IDs include cs_test_ or cs_live_
 function inferStripeEnvFromCheckoutSessionId(id) {
@@ -26,6 +27,7 @@ export async function handleStripeInfoRoute(req, res, ctx = {}) {
       requestId,
       publishableKey: getStripePublishableKey(mode),
       mode,
+      checkoutNotice: publicCheckoutNotice(mode),
     });
   }
 
